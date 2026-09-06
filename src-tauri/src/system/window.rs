@@ -34,10 +34,10 @@ pub fn start_break_overlay(app: &AppHandle, break_type: &str) -> Result<(), Stri
 
 pub fn close_break_overlay(app: &AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.hide();
         let _ = window.set_fullscreen(false);
-        let _ = window.set_decorations(true);
         let _ = window.set_always_on_top(false);
+        let _ = window.set_decorations(true);
+        let _ = window.hide();
     }
     Ok(())
 }

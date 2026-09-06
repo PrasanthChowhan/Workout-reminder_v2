@@ -31,7 +31,7 @@ jobs:
         id: changelog
         shell: bash
         run: |
-          git fetch --tags
+          git fetch --tags --force
           PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
           echo "notes<<EOF_RELEASE_NOTES" >> $GITHUB_OUTPUT
           echo "### Changes in ${{ github.ref_name }}" >> $GITHUB_OUTPUT
