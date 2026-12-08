@@ -1,11 +1,11 @@
+use base64::Engine as _;
 use keyring::Entry;
 use rand::RngExt;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tokio::net::TcpListener;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use base64::Engine as _;
+use tokio::net::TcpListener;
 
 pub const GOOGLE_CLIENT_ID: &str = env!("GOOGLE_CLIENT_ID");
 pub const GOOGLE_CLIENT_SECRET: &str = env!("GOOGLE_CLIENT_SECRET");
@@ -28,6 +28,9 @@ struct UserInfoResponse {
     name: Option<String>,
 }
 
+#[cfg(debug_assertions)]
+const SERVICE_NAME: &str = "kodon-workout-reminder-dev";
+#[cfg(not(debug_assertions))]
 const SERVICE_NAME: &str = "kodon-workout-reminder";
 const ACCOUNT_NAME: &str = "google-oauth-refresh-token";
 
@@ -52,7 +55,8 @@ fn generate_verifier() -> String {
     let mut rng = rand::rng();
     (0..64)
         .map(|_| {
-            const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+            const CHARS: &[u8] =
+                b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
             let idx = rng.random_range(0..CHARS.len());
             CHARS[idx] as char
         })
@@ -65,12 +69,16 @@ fn generate_challenge(verifier: &str) -> String {
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(hasher.finalize())
 }
 
-pub async fn start_oauth_flow(app: &tauri::AppHandle) -> Result<(String, String, GoogleUser), String> {
+pub async fn start_oauth_flow(
+    app: &tauri::AppHandle,
+) -> Result<(String, String, GoogleUser), String> {
     let verifier = generate_verifier();
     let challenge = generate_challenge(&verifier);
     let state: String = rand::rng().random::<u32>().to_string();
 
-    let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| e.to_string())?;
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .map_err(|e| e.to_string())?;
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let redirect_uri = format!("http://127.0.0.1:{}", port);
 
@@ -94,16 +102,16 @@ pub async fn start_oauth_flow(app: &tauri::AppHandle) -> Result<(String, String,
 
     // Open system browser using tauri open_url
     use tauri_plugin_opener::OpenerExt;
-    app.opener().open_url(&auth_url, None::<&str>).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_url(&auth_url, None::<&str>)
+        .map_err(|e| e.to_string())?;
 
     // Wait for redirect connection (up to 2 minutes)
-    let (mut stream, _) = tokio::time::timeout(
-        std::time::Duration::from_secs(120),
-        listener.accept()
-    )
-    .await
-    .map_err(|_| "OAuth authentication timed out. Please try again.".to_string())?
-    .map_err(|e| e.to_string())?;
+    let (mut stream, _) =
+        tokio::time::timeout(std::time::Duration::from_secs(120), listener.accept())
+            .await
+            .map_err(|_| "OAuth authentication timed out. Please try again.".to_string())?
+            .map_err(|e| e.to_string())?;
 
     let mut buffer = [0; 4096];
     let n = stream.read(&mut buffer).await.map_err(|e| e.to_string())?;
@@ -144,12 +152,16 @@ pub async fn start_oauth_flow(app: &tauri::AppHandle) -> Result<(String, String,
         html_content.len(),
         html_content
     );
-    stream.write_all(http_response.as_bytes()).await.map_err(|e| e.to_string())?;
+    stream
+        .write_all(http_response.as_bytes())
+        .await
+        .map_err(|e| e.to_string())?;
     stream.flush().await.map_err(|e| e.to_string())?;
 
     // Trade code for token
     let client = Client::new();
-    let token_res = client.post("https://oauth2.googleapis.com/token")
+    let token_res = client
+        .post("https://oauth2.googleapis.com/token")
         .form(&[
             ("client_id", GOOGLE_CLIENT_ID),
             ("client_secret", GOOGLE_CLIENT_SECRET),
@@ -167,10 +179,14 @@ pub async fn start_oauth_flow(app: &tauri::AppHandle) -> Result<(String, String,
         return Err(format!("Google token exchange failed: {}", err_text));
     }
 
-    let tokens: TokenResponse = token_res.json().await
+    let tokens: TokenResponse = token_res
+        .json()
+        .await
         .map_err(|e| format!("Failed to decode token JSON: {}", e))?;
 
-    let refresh_token = tokens.refresh_token.ok_or_else(|| "No refresh token returned by Google OAuth.".to_string())?;
+    let refresh_token = tokens
+        .refresh_token
+        .ok_or_else(|| "No refresh token returned by Google OAuth.".to_string())?;
 
     // Fetch user info
     let user_info = get_user_info(&tokens.access_token).await?;
@@ -180,7 +196,8 @@ pub async fn start_oauth_flow(app: &tauri::AppHandle) -> Result<(String, String,
 
 pub async fn refresh_access_token(refresh_token: &str) -> Result<String, String> {
     let client = Client::new();
-    let res = client.post("https://oauth2.googleapis.com/token")
+    let res = client
+        .post("https://oauth2.googleapis.com/token")
         .form(&[
             ("client_id", GOOGLE_CLIENT_ID),
             ("client_secret", GOOGLE_CLIENT_SECRET),
@@ -196,7 +213,9 @@ pub async fn refresh_access_token(refresh_token: &str) -> Result<String, String>
         return Err(format!("Google refresh token request failed: {}", err_text));
     }
 
-    let tokens: TokenResponse = res.json().await
+    let tokens: TokenResponse = res
+        .json()
+        .await
         .map_err(|e| format!("Failed to decode refresh token JSON: {}", e))?;
 
     Ok(tokens.access_token)
@@ -204,7 +223,8 @@ pub async fn refresh_access_token(refresh_token: &str) -> Result<String, String>
 
 pub async fn get_user_info(access_token: &str) -> Result<GoogleUser, String> {
     let client = Client::new();
-    let res = client.get("https://www.googleapis.com/oauth2/v2/userinfo")
+    let res = client
+        .get("https://www.googleapis.com/oauth2/v2/userinfo")
         .bearer_auth(access_token)
         .send()
         .await
@@ -214,7 +234,9 @@ pub async fn get_user_info(access_token: &str) -> Result<GoogleUser, String> {
         return Err("Failed to retrieve Google user profile info.".to_string());
     }
 
-    let info: UserInfoResponse = res.json().await
+    let info: UserInfoResponse = res
+        .json()
+        .await
         .map_err(|e| format!("Failed to parse user info JSON: {}", e))?;
 
     Ok(GoogleUser {

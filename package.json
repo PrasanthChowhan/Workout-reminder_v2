@@ -8,8 +8,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "tauri:dev": "tauri dev --config src-tauri/tauri.conf.dev.json --features dev",
+    "tauri:dev": "node scripts/tauri-dev.mjs",
     "test": "vitest run",
+    "test:fast": "vitest run",
+    "test:isolated": "node scripts/run-isolated-tests.mjs",
+    "check:lint": "oxlint --deny-warnings src && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "check:format": "cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
+    "check:all": "npm run check:lint && npm run check:format && npm run test:fast && npm run build",
     "update-plugin": "git -C packages/tauri-plugin-dev-issues pull origin main && npm --prefix packages/tauri-plugin-dev-issues install && npm --prefix packages/tauri-plugin-dev-issues run build && npm install",
     "release": "node scripts/release.js"
   },
@@ -22,6 +27,7 @@
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
     "jsdom": "^29.1.1",
+    "oxlint": "^1.97.0",
     "tauri-plugin-react-issue-reporter": "file:packages/tauri-plugin-dev-issues",
     "vite": "^8.2.0",
     "vitest": "^4.1.11"

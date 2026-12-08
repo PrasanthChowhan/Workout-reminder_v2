@@ -33,3 +33,4 @@ dist-ssr
 .env
 
 target/
+src-tauri/target-*/
