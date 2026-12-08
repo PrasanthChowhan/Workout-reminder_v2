@@ -1,4 +1,6 @@
-use super::models::{AppConfig, Settings, Stretch, PhysicalTrack, CustomExercise, UserProgress, Level};
+use super::models::{
+    AppConfig, CustomExercise, Level, PhysicalTrack, Settings, Stretch, UserProgress,
+};
 
 impl Default for AppConfig {
     fn default() -> Self {

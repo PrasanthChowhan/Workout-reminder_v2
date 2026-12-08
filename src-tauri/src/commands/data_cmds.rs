@@ -1,5 +1,5 @@
+use crate::core::models::{DailyQuestionStatus, JsonImportSchema, RecallConcept};
 use crate::core::state::AppState;
-use crate::core::models::{JsonImportSchema, RecallConcept, DailyQuestionStatus};
 use crate::utils::db;
 use serde_json::Value;
 use tauri::Manager;
@@ -10,14 +10,14 @@ pub async fn import_recall_json(
     json_str: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), String> {
-    let data: JsonImportSchema = serde_json::from_str(&json_str)
-        .map_err(|e| format!("Invalid JSON format: {}", e))?;
+    let data: JsonImportSchema =
+        serde_json::from_str(&json_str).map_err(|e| format!("Invalid JSON format: {}", e))?;
     db::import_recall_json_to_db(&state.db_pool, data).await?;
-    
+
     if let Ok(dir) = app.path().app_data_dir() {
         let _ = crate::core::sync::mark_local_state_dirty(&dir);
     }
-    
+
     Ok(())
 }
 
@@ -44,11 +44,11 @@ pub async fn update_variant_srs(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), String> {
     db::update_variant_srs(&state.db_pool, &variant_id, rating, reference_id.as_deref()).await?;
-    
+
     if let Ok(dir) = app.path().app_data_dir() {
         let _ = crate::core::sync::mark_local_state_dirty(&dir);
     }
-    
+
     Ok(())
 }
 
@@ -60,11 +60,11 @@ pub async fn update_track_metadata(
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::core::models::AppConfig, String> {
     db::update_track_meta(&state.db_pool, &track_id, metadata).await?;
-    
+
     if let Ok(dir) = app.path().app_data_dir() {
         let _ = crate::core::sync::mark_local_state_dirty(&dir);
     }
-    
+
     let updated_config = db::load_app_config(&state.db_pool).await?;
     Ok(updated_config)
 }
@@ -77,11 +77,11 @@ pub async fn update_stretch_metadata(
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::core::models::AppConfig, String> {
     db::update_stretch_meta(&state.db_pool, &stretch_name, metadata).await?;
-    
+
     if let Ok(dir) = app.path().app_data_dir() {
         let _ = crate::core::sync::mark_local_state_dirty(&dir);
     }
-    
+
     let updated_config = db::load_app_config(&state.db_pool).await?;
     Ok(updated_config)
 }
@@ -98,11 +98,12 @@ pub async fn check_daily_question_status(
     state: tauri::State<'_, AppState>,
 ) -> Result<DailyQuestionStatus, String> {
     let settings = db::load_settings(&state.db_pool).await?;
-    let local_date = crate::utils::time::logical_date(chrono::Local::now(), settings.day_start_time)
-        .format("%Y-%m-%d")
-        .to_string();
+    let local_date =
+        crate::utils::time::logical_date(chrono::Local::now(), settings.day_start_time)
+            .format("%Y-%m-%d")
+            .to_string();
     let answered_today = db::check_daily_question_answered(&state.db_pool, &local_date).await?;
-    
+
     Ok(DailyQuestionStatus {
         enabled: settings.daily_prompt_enabled,
         answered_today,
@@ -117,15 +118,16 @@ pub async fn submit_daily_question_response(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), String> {
     let settings = db::load_settings(&state.db_pool).await?;
-    let local_date = crate::utils::time::logical_date(chrono::Local::now(), settings.day_start_time)
-        .format("%Y-%m-%d")
-        .to_string();
+    let local_date =
+        crate::utils::time::logical_date(chrono::Local::now(), settings.day_start_time)
+            .format("%Y-%m-%d")
+            .to_string();
     db::insert_daily_question_response(&state.db_pool, &local_date, &response).await?;
-    
+
     if let Ok(dir) = app.path().app_data_dir() {
         let _ = crate::core::sync::mark_local_state_dirty(&dir);
     }
-    
+
     Ok(())
 }
 
@@ -137,11 +139,11 @@ pub async fn toggle_concept_star(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), String> {
     db::toggle_concept_star(&state.db_pool, &concept_id, is_starred).await?;
-    
+
     if let Ok(dir) = app.path().app_data_dir() {
         let _ = crate::core::sync::mark_local_state_dirty(&dir);
     }
-    
+
     Ok(())
 }
 
@@ -153,11 +155,11 @@ pub async fn toggle_source_star(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), String> {
     db::toggle_source_star(&state.db_pool, source_title.as_deref(), is_starred).await?;
-    
+
     if let Ok(dir) = app.path().app_data_dir() {
         let _ = crate::core::sync::mark_local_state_dirty(&dir);
     }
-    
+
     Ok(())
 }
 

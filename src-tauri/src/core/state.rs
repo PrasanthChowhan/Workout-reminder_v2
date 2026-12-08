@@ -1,6 +1,6 @@
-use std::sync::Mutex;
+use super::models::{ReminderState, Settings, UserProgress};
 use sqlx::SqlitePool;
-use super::models::{Settings, UserProgress, ReminderState};
+use std::sync::Mutex;
 
 pub struct AppState {
     pub db_pool: SqlitePool,
@@ -38,7 +38,12 @@ impl AppState {
         *current_state = Some("refocus".to_string());
         let mut paused = self.timer_paused.lock().map_err(|e| e.to_string())?;
         *paused = true;
-        if let Some(toggle_menu_item) = self.toggle_menu_item.lock().map_err(|e| e.to_string())?.as_ref() {
+        if let Some(toggle_menu_item) = self
+            .toggle_menu_item
+            .lock()
+            .map_err(|e| e.to_string())?
+            .as_ref()
+        {
             let _ = toggle_menu_item.set_text("Resume Timer");
         }
         Ok(())
@@ -60,11 +65,19 @@ impl AppState {
 
         let mut updated_progress = None;
         if action == "done" {
-            let progress = crate::utils::db::increment_sessions_and_advance_level(&self.db_pool).await?;
+            let progress =
+                crate::utils::db::increment_sessions_and_advance_level(&self.db_pool).await?;
             updated_progress = Some(progress);
 
             if let Some(ref_id) = reference_id {
-                crate::utils::db::log_event(&self.db_pool, "session_completed", Some(ref_id), None, None).await?;
+                crate::utils::db::log_event(
+                    &self.db_pool,
+                    "session_completed",
+                    Some(ref_id),
+                    None,
+                    None,
+                )
+                .await?;
                 if let Some(ex_id) = exercise_id {
                     crate::utils::db::log_event(
                         &self.db_pool,
@@ -72,7 +85,8 @@ impl AppState {
                         Some(&format!("{}-ex", ref_id)),
                         None,
                         Some(ex_id),
-                    ).await?;
+                    )
+                    .await?;
                 }
             }
         } else if action.starts_with("skipped:") {
@@ -90,7 +104,8 @@ impl AppState {
                 Some(ref_id),
                 None,
                 Some(action),
-            ).await?;
+            )
+            .await?;
         }
 
         // Reset break state
@@ -113,7 +128,12 @@ impl AppState {
         {
             let mut paused = self.timer_paused.lock().map_err(|e| e.to_string())?;
             *paused = false;
-            if let Some(toggle_menu_item) = self.toggle_menu_item.lock().map_err(|e| e.to_string())?.as_ref() {
+            if let Some(toggle_menu_item) = self
+                .toggle_menu_item
+                .lock()
+                .map_err(|e| e.to_string())?
+                .as_ref()
+            {
                 let _ = toggle_menu_item.set_text("Pause Timer");
             }
         }

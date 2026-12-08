@@ -1,16 +1,16 @@
+pub mod drive;
 pub mod metadata;
 pub mod oauth;
-pub mod drive;
 pub mod snapshot;
 
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
 use crate::core::state::AppState;
-use crate::core::sync::oauth::{get_refresh_token, refresh_access_token, get_user_info};
 use crate::core::sync::drive::DriveClient;
+use crate::core::sync::oauth::{get_refresh_token, get_user_info, refresh_access_token};
 use crate::core::sync::snapshot::SnapshotManager;
 use rand::RngExt;
 
@@ -132,36 +132,40 @@ pub async fn run_sync(
     if backups.is_empty() {
         // No remote backup exists. Upload local snapshot.
         let new_version = local_state.sync_version + 1;
-        let (zip_bytes, hash) = snapshot_manager.create_snapshot(&state.db_pool, &local_state.device_id, new_version).await?;
-        
+        let (zip_bytes, hash) = snapshot_manager
+            .create_snapshot(&state.db_pool, &local_state.device_id, new_version)
+            .await?;
+
         let filename = format!("backup-{}.zip", chrono::Utc::now().timestamp());
         let _file_id = drive_client.upload_backup(&filename, zip_bytes).await?;
 
         // Update properties of the file on Drive by writing metadata properties
         // (For simplification, the metadata was uploaded in multipart upload body in drive.rs).
         // Let's update local state
+        let sync_time = chrono::Utc::now().to_rfc3339();
         local_state.sync_version = new_version;
         local_state.last_remote_sync_version = Some(new_version);
         local_state.last_uploaded_payload_hash = Some(hash);
-        local_state.last_successful_sync_time = Some(chrono::Utc::now().to_rfc3339());
+        local_state.last_successful_sync_time = Some(sync_time.clone());
         local_state.is_dirty = false;
-        
+
         save_local_sync_state(&app_data_dir, &local_state)?;
 
         return Ok(SyncResult::Success {
-            last_sync_time: local_state.last_successful_sync_time.clone().unwrap(),
+            last_sync_time: sync_time,
             email: user_info.email,
         });
     }
 
     // A backup exists on Drive. Check the latest.
     let latest_backup = &backups[0];
-    
+
     // We download the ZIP and parse metadata since it is standard and bulletproof
     let zip_bytes = drive_client.download_backup(&latest_backup.id).await?;
-    let (remote_metadata, _settings_json, _temp_dir, temp_db_path) = snapshot_manager.verify_and_extract_payload(&zip_bytes)?;
+    let (remote_metadata, _settings_json, _temp_dir, temp_db_path) =
+        snapshot_manager.verify_and_extract_payload(&zip_bytes)?;
 
-    let is_conflict = local_state.is_dirty 
+    let is_conflict = local_state.is_dirty
         && local_state.last_remote_sync_version.unwrap_or(0) != remote_metadata.sync_version
         && local_state.device_id != remote_metadata.device_id;
 
@@ -169,7 +173,10 @@ pub async fn run_sync(
         return Ok(SyncResult::Conflict {
             remote_device: remote_metadata.device_id,
             remote_updated_at: remote_metadata.updated_at,
-            local_updated_at: local_state.last_successful_sync_time.clone().unwrap_or_else(|| "Never".to_string()),
+            local_updated_at: local_state
+                .last_successful_sync_time
+                .clone()
+                .unwrap_or_else(|| "Never".to_string()),
             remote_file_id: latest_backup.id.clone(),
         });
     }
@@ -179,11 +186,12 @@ pub async fn run_sync(
             // Keep Cloud: replace local DB
             state.db_pool.close().await;
             snapshot_manager.install_restored_db(&temp_db_path)?;
-            
+
+            let sync_time = chrono::Utc::now().to_rfc3339();
             local_state.sync_version = remote_metadata.sync_version;
             local_state.last_remote_sync_version = Some(remote_metadata.sync_version);
             local_state.last_uploaded_payload_hash = Some(remote_metadata.payload_hash);
-            local_state.last_successful_sync_time = Some(chrono::Utc::now().to_rfc3339());
+            local_state.last_successful_sync_time = Some(sync_time.clone());
             local_state.is_dirty = false;
             save_local_sync_state(&app_data_dir, &local_state)?;
 
@@ -194,39 +202,49 @@ pub async fn run_sync(
                 app_clone.restart();
             });
             return Ok(SyncResult::Success {
-                last_sync_time: local_state.last_successful_sync_time.clone().unwrap(),
+                last_sync_time: sync_time,
                 email: user_info.email,
             });
         } else if choice == "local" {
             // Keep Local: force upload, overwrite cloud
             let new_version = remote_metadata.sync_version + 1;
-            let (zip_bytes, hash) = snapshot_manager.create_snapshot(&state.db_pool, &local_state.device_id, new_version).await?;
+            let (zip_bytes, hash) = snapshot_manager
+                .create_snapshot(&state.db_pool, &local_state.device_id, new_version)
+                .await?;
             let filename = format!("backup-{}.zip", chrono::Utc::now().timestamp());
             let _file_id = drive_client.upload_backup(&filename, zip_bytes).await?;
 
+            let sync_time = chrono::Utc::now().to_rfc3339();
             local_state.sync_version = new_version;
             local_state.last_remote_sync_version = Some(new_version);
             local_state.last_uploaded_payload_hash = Some(hash);
-            local_state.last_successful_sync_time = Some(chrono::Utc::now().to_rfc3339());
+            local_state.last_successful_sync_time = Some(sync_time.clone());
             local_state.is_dirty = false;
             save_local_sync_state(&app_data_dir, &local_state)?;
 
             let _ = drive_client.rotate_backups(3).await;
 
             return Ok(SyncResult::Success {
-                last_sync_time: local_state.last_successful_sync_time.clone().unwrap(),
+                last_sync_time: sync_time,
                 email: user_info.email,
             });
         }
     }
 
     // No conflict, run normal sync state machine
-    if remote_metadata.payload_hash == local_state.last_uploaded_payload_hash.clone().unwrap_or_default() {
+    if remote_metadata.payload_hash
+        == local_state
+            .last_uploaded_payload_hash
+            .clone()
+            .unwrap_or_default()
+    {
         // Hash matches remote.
         if local_state.is_dirty {
             // Local is dirty but hashes were identical? Should upload local since it's dirty.
             let new_version = remote_metadata.sync_version + 1;
-            let (zip_bytes, hash) = snapshot_manager.create_snapshot(&state.db_pool, &local_state.device_id, new_version).await?;
+            let (zip_bytes, hash) = snapshot_manager
+                .create_snapshot(&state.db_pool, &local_state.device_id, new_version)
+                .await?;
             let filename = format!("backup-{}.zip", chrono::Utc::now().timestamp());
             let _file_id = drive_client.upload_backup(&filename, zip_bytes).await?;
 
@@ -248,11 +266,12 @@ pub async fn run_sync(
         // Remote is newer. Replace local DB.
         state.db_pool.close().await;
         snapshot_manager.install_restored_db(&temp_db_path)?;
-        
+
+        let sync_time = chrono::Utc::now().to_rfc3339();
         local_state.sync_version = remote_metadata.sync_version;
         local_state.last_remote_sync_version = Some(remote_metadata.sync_version);
         local_state.last_uploaded_payload_hash = Some(remote_metadata.payload_hash);
-        local_state.last_successful_sync_time = Some(chrono::Utc::now().to_rfc3339());
+        local_state.last_successful_sync_time = Some(sync_time.clone());
         local_state.is_dirty = false;
         save_local_sync_state(&app_data_dir, &local_state)?;
 
@@ -263,20 +282,23 @@ pub async fn run_sync(
             app_clone.restart();
         });
         return Ok(SyncResult::Success {
-            last_sync_time: local_state.last_successful_sync_time.clone().unwrap(),
+            last_sync_time: sync_time,
             email: user_info.email,
         });
     } else {
         // Local is newer. Upload snapshot.
         let new_version = local_state.sync_version + 1;
-        let (zip_bytes, hash) = snapshot_manager.create_snapshot(&state.db_pool, &local_state.device_id, new_version).await?;
+        let (zip_bytes, hash) = snapshot_manager
+            .create_snapshot(&state.db_pool, &local_state.device_id, new_version)
+            .await?;
         let filename = format!("backup-{}.zip", chrono::Utc::now().timestamp());
         let _file_id = drive_client.upload_backup(&filename, zip_bytes).await?;
 
+        let sync_time = chrono::Utc::now().to_rfc3339();
         local_state.sync_version = new_version;
         local_state.last_remote_sync_version = Some(new_version);
         local_state.last_uploaded_payload_hash = Some(hash);
-        local_state.last_successful_sync_time = Some(chrono::Utc::now().to_rfc3339());
+        local_state.last_successful_sync_time = Some(sync_time.clone());
         local_state.is_dirty = false;
         save_local_sync_state(&app_data_dir, &local_state)?;
 
@@ -284,7 +306,7 @@ pub async fn run_sync(
     }
 
     Ok(SyncResult::Success {
-        last_sync_time: local_state.last_successful_sync_time.clone().unwrap(),
+        last_sync_time: local_state.last_successful_sync_time.unwrap_or_default(),
         email: user_info.email,
     })
 }

@@ -1,4 +1,4 @@
-use tauri::{AppHandle, Manager, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub fn show_main_window(app: &AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
@@ -42,7 +42,11 @@ pub fn close_break_overlay(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-pub fn emit_timer_tick(app: &AppHandle, remaining_micro: u64, remaining_active: u64) -> Result<(), String> {
+pub fn emit_timer_tick(
+    app: &AppHandle,
+    remaining_micro: u64,
+    remaining_active: u64,
+) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
         if window.is_visible().unwrap_or(false) {
             let _ = window.emit(

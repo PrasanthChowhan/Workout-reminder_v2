@@ -16,10 +16,13 @@ pub fn get_config_path(app: &AppHandle) -> Result<PathBuf, String> {
     get_config_path_internal(&path)
 }
 
-pub fn find_issues_dir_internal(start_dir: &std::path::Path, app_data_dir: &std::path::Path) -> Result<PathBuf, String> {
+pub fn find_issues_dir_internal(
+    start_dir: &std::path::Path,
+    app_data_dir: &std::path::Path,
+) -> Result<PathBuf, String> {
     let mut current_dir = start_dir.to_path_buf();
     let mut issues_dir = current_dir.join("issues");
-    
+
     // traverse up to find 'issues' or the root '.git'
     let mut found = false;
     for _ in 0..5 {
@@ -46,7 +49,6 @@ pub fn find_issues_dir_internal(start_dir: &std::path::Path, app_data_dir: &std:
 
     Ok(issues_dir)
 }
-
 
 // Search for the project issues folder or fallback to AppData
 pub fn find_issues_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -105,7 +107,7 @@ pub fn set_run_at_start(app: &AppHandle, enabled: bool) -> Result<(), String> {
                 return Ok(());
             }
         };
-        
+
         let path_str = current_exe.to_string_lossy().into_owned();
 
         #[cfg(debug_assertions)]
@@ -164,9 +166,9 @@ pub fn set_run_at_start(app: &AppHandle, enabled: bool) -> Result<(), String> {
                 return Ok(());
             }
         };
-        
+
         let path_str = current_exe.to_string_lossy().into_owned();
-        
+
         let home = match app.path().home_dir() {
             Ok(dir) => dir,
             Err(e) => {
@@ -190,7 +192,7 @@ pub fn set_run_at_start(app: &AppHandle, enabled: bool) -> Result<(), String> {
                     return Ok(());
                 }
             }
-            
+
             let plist_content = format!(
                 r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -206,10 +208,9 @@ pub fn set_run_at_start(app: &AppHandle, enabled: bool) -> Result<(), String> {
     <true/>
 </dict>
 </plist>"#,
-                plist_name,
-                path_str
+                plist_name, path_str
             );
-            
+
             if let Err(e) = std_fs::write(plist_path, plist_content) {
                 eprintln!("Failed to write LaunchAgent plist: {}", e);
             }
@@ -232,9 +233,9 @@ pub fn set_run_at_start(app: &AppHandle, enabled: bool) -> Result<(), String> {
                 return Ok(());
             }
         };
-        
+
         let path_str = current_exe.to_string_lossy().into_owned();
-        
+
         let config_dir = match app.path().config_dir() {
             Ok(dir) => dir,
             Err(e) => {
@@ -258,7 +259,7 @@ pub fn set_run_at_start(app: &AppHandle, enabled: bool) -> Result<(), String> {
                     return Ok(());
                 }
             }
-            
+
             let desktop_content = format!(
                 r#"[Desktop Entry]
 Type=Application
@@ -269,10 +270,9 @@ NoDisplay=false
 X-GNOME-Autostart-enabled=true
 Comment=Workout & Break Reminder
 "#,
-                app_name,
-                path_str
+                app_name, path_str
             );
-            
+
             if let Err(e) = std_fs::write(desktop_path, desktop_content) {
                 eprintln!("Failed to write desktop autostart launcher: {}", e);
             }

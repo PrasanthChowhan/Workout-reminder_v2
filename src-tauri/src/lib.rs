@@ -1,10 +1,12 @@
+#![cfg_attr(not(test), deny(clippy::unwrap_used))]
+
 mod commands;
 mod core;
 mod db;
 mod system;
 mod utils;
 
-use tauri::{Manager, Emitter};
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -33,8 +35,11 @@ pub fn run() {
 
                         if is_break_active {
                             tauri::async_runtime::spawn(async move {
-                                if let Some(state) = app_handle.try_state::<core::state::AppState>() {
-                                    let _ = state.complete_break_logic("skipped: os_close", None, None).await;
+                                if let Some(state) = app_handle.try_state::<core::state::AppState>()
+                                {
+                                    let _ = state
+                                        .complete_break_logic("skipped: os_close", None, None)
+                                        .await;
                                     let _ = system::window::close_break_overlay(&app_handle);
                                     let _ = app_handle.emit("break-completed", ());
                                 }
@@ -64,16 +69,18 @@ pub fn run() {
             }
 
             let app_handle = app.handle();
-            let app_data_dir = app_handle.path().app_data_dir().map_err(|e| e.to_string())?;
+            let app_data_dir = app_handle
+                .path()
+                .app_data_dir()
+                .map_err(|e| e.to_string())?;
             if !app_data_dir.exists() {
                 std::fs::create_dir_all(&app_data_dir).map_err(|e| e.to_string())?;
             }
-            
+
             // Run async DB initialization using block_on
-            let pool = tauri::async_runtime::block_on(async {
-                utils::db::init_db(&app_data_dir).await
-            })?;
-            
+            let pool =
+                tauri::async_runtime::block_on(async { utils::db::init_db(&app_data_dir).await })?;
+
             // Check if config.json exists, and migrate it to DB
             let json_path = utils::fs::get_config_path(app_handle)?;
             if json_path.exists() {
@@ -81,7 +88,7 @@ pub fn run() {
                     utils::db::migrate_json_to_db(&pool, &json_path).await
                 })?;
             }
-            
+
             // Check if DB is completely fresh (no settings), and populate with defaults
             let is_empty: i64 = tauri::async_runtime::block_on(async {
                 sqlx::query_scalar("SELECT COUNT(*) FROM settings")
@@ -89,7 +96,7 @@ pub fn run() {
                     .await
                     .unwrap_or(0)
             });
-            
+
             if is_empty == 0 {
                 let default_config = core::models::AppConfig::default();
                 tauri::async_runtime::block_on(async {
@@ -106,7 +113,9 @@ pub fn run() {
             });
 
             if is_recall_empty == 0 {
-                let default_track: crate::core::models::JsonImportSchema = serde_json::from_str(crate::core::defaults::DEFAULT_RECALL_TRACK).unwrap();
+                let default_track: crate::core::models::JsonImportSchema =
+                    serde_json::from_str(crate::core::defaults::DEFAULT_RECALL_TRACK)
+                        .map_err(|e| format!("Failed to parse default recall track: {}", e))?;
                 tauri::async_runtime::block_on(async {
                     utils::db::import_recall_json_to_db(&pool, default_track).await
                 })?;
@@ -126,21 +135,26 @@ pub fn run() {
                     });
                 }
             }
-            
+
             // Query settings from DB
             let (settings, reminder_state) = tauri::async_runtime::block_on(async {
                 let s = utils::db::load_settings(&pool).await?;
-                let r = utils::db::load_reminder_state(&pool).await.unwrap_or(core::models::ReminderState::Active);
+                let r = utils::db::load_reminder_state(&pool)
+                    .await
+                    .unwrap_or(core::models::ReminderState::Active);
                 Ok::<(core::models::Settings, core::models::ReminderState), String>((s, r))
             })?;
 
             // Check daily question status and show window if enabled and unanswered
             let show_on_startup = tauri::async_runtime::block_on(async {
                 if settings.daily_prompt_enabled {
-                    let local_date = utils::time::logical_date(chrono::Local::now(), settings.day_start_time)
-                        .format("%Y-%m-%d")
-                        .to_string();
-                    if let Ok(answered) = utils::db::check_daily_question_answered(&pool, &local_date).await {
+                    let local_date =
+                        utils::time::logical_date(chrono::Local::now(), settings.day_start_time)
+                            .format("%Y-%m-%d")
+                            .to_string();
+                    if let Ok(answered) =
+                        utils::db::check_daily_question_answered(&pool, &local_date).await
+                    {
                         return !answered;
                     }
                 }
@@ -175,7 +189,6 @@ pub fn run() {
 
             Ok(())
         })
-
         .invoke_handler(tauri::generate_handler![
             commands::timer_cmds::get_timer_state,
             commands::timer_cmds::toggle_timer,

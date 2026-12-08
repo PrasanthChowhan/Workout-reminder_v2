@@ -37,7 +37,8 @@ impl DriveClient {
 
     /// Lists backup files in the appDataFolder space, sorted by creation time descending.
     pub async fn list_backups(&self) -> Result<Vec<DriveFile>, String> {
-        let res = self.client
+        let res = self
+            .client
             .get("https://www.googleapis.com/drive/v3/files")
             .query(&[
                 ("spaces", "appDataFolder"),
@@ -54,11 +55,14 @@ impl DriveClient {
             return Err(format!("Drive list files failed: {}", err_text));
         }
 
-        let file_list: FileListResponse = res.json().await
+        let file_list: FileListResponse = res
+            .json()
+            .await
             .map_err(|e| format!("Failed to parse file list JSON: {}", e))?;
 
         // Filter files that are backup zips (named like "backup-*.zip")
-        let backups = file_list.files
+        let backups = file_list
+            .files
             .into_iter()
             .filter(|f| f.name.starts_with("backup-") && f.name.ends_with(".zip"))
             .collect();
@@ -67,7 +71,11 @@ impl DriveClient {
     }
 
     /// Uploads a backup zip with metadata to appDataFolder.
-    pub async fn upload_backup(&self, filename: &str, zip_bytes: Vec<u8>) -> Result<String, String> {
+    pub async fn upload_backup(
+        &self,
+        filename: &str,
+        zip_bytes: Vec<u8>,
+    ) -> Result<String, String> {
         let url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
 
         // Create the multipart form
@@ -75,7 +83,8 @@ impl DriveClient {
             name: filename.to_string(),
             parents: vec!["appDataFolder".to_string()],
         };
-        let metadata_part = reqwest::multipart::Part::text(serde_json::to_string(&metadata).unwrap())
+        let metadata_json = serde_json::to_string(&metadata).map_err(|e| e.to_string())?;
+        let metadata_part = reqwest::multipart::Part::text(metadata_json)
             .mime_str("application/json")
             .map_err(|e: reqwest::Error| e.to_string())?;
 
@@ -87,7 +96,8 @@ impl DriveClient {
             .part("metadata", metadata_part)
             .part("file", file_part);
 
-        let res = self.client
+        let res = self
+            .client
             .post(url)
             .bearer_auth(&self.access_token)
             .multipart(form)
@@ -104,7 +114,9 @@ impl DriveClient {
         struct UploadResponse {
             id: String,
         }
-        let upload_res: UploadResponse = res.json().await
+        let upload_res: UploadResponse = res
+            .json()
+            .await
             .map_err(|e| format!("Failed to parse upload response: {}", e))?;
 
         Ok(upload_res.id)
@@ -112,9 +124,13 @@ impl DriveClient {
 
     /// Downloads the bytes of a backup file from Google Drive.
     pub async fn download_backup(&self, file_id: &str) -> Result<Vec<u8>, String> {
-        let url = format!("https://www.googleapis.com/drive/v3/files/{}?alt=media", file_id);
+        let url = format!(
+            "https://www.googleapis.com/drive/v3/files/{}?alt=media",
+            file_id
+        );
 
-        let res = self.client
+        let res = self
+            .client
             .get(&url)
             .bearer_auth(&self.access_token)
             .send()
@@ -126,7 +142,9 @@ impl DriveClient {
             return Err(format!("Drive download failed: {}", err_text));
         }
 
-        let bytes = res.bytes().await
+        let bytes = res
+            .bytes()
+            .await
             .map_err(|e| format!("Failed to read downloaded body: {}", e))?;
 
         Ok(bytes.to_vec())
@@ -136,7 +154,8 @@ impl DriveClient {
     pub async fn delete_backup(&self, file_id: &str) -> Result<(), String> {
         let url = format!("https://www.googleapis.com/drive/v3/files/{}", file_id);
 
-        let res = self.client
+        let res = self
+            .client
             .delete(&url)
             .bearer_auth(&self.access_token)
             .send()

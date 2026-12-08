@@ -2,7 +2,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 use crate::core::state::AppState;
-use crate::system::window::{start_break_overlay, emit_timer_tick};
+use crate::system::window::{emit_timer_tick, start_break_overlay};
 
 pub fn start_timer_engine(app_handle: AppHandle) {
     tauri::async_runtime::spawn(async move {
@@ -20,7 +20,10 @@ pub fn start_timer_engine(app_handle: AppHandle) {
             };
 
             let mut reminder_state = {
-                let rs = state.reminder_state.lock().unwrap_or_else(|e| e.into_inner());
+                let rs = state
+                    .reminder_state
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
                 *rs
             };
 
@@ -30,25 +33,39 @@ pub fn start_timer_engine(app_handle: AppHandle) {
                 if chrono::Utc::now() >= until {
                     reminder_state = crate::core::models::ReminderState::Active;
                     just_expired = true;
-                    
+
                     {
-                        let mut rs = state.reminder_state.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut rs = state
+                            .reminder_state
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner());
                         *rs = reminder_state;
                     }
                     {
-                        let mut paused = state.timer_paused.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut paused =
+                            state.timer_paused.lock().unwrap_or_else(|e| e.into_inner());
                         *paused = false;
                     }
                     {
-                        let mut micro = state.micro_countdown.lock().unwrap_or_else(|e| e.into_inner());
-                        let mut active = state.active_countdown.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut micro = state
+                            .micro_countdown
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner());
+                        let mut active = state
+                            .active_countdown
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner());
                         *micro = 0;
                         *active = 0;
                     }
 
                     let pool_clone = state.db_pool.clone();
                     tauri::async_runtime::spawn(async move {
-                        let _ = crate::utils::db::save_reminder_state(&pool_clone, &crate::core::models::ReminderState::Active).await;
+                        let _ = crate::utils::db::save_reminder_state(
+                            &pool_clone,
+                            &crate::core::models::ReminderState::Active,
+                        )
+                        .await;
                     });
                 }
             }
@@ -67,9 +84,18 @@ pub fn start_timer_engine(app_handle: AppHandle) {
             }
 
             let (triggered_type, remaining_micro, remaining_active) = {
-                let mut micro = state.micro_countdown.lock().unwrap_or_else(|e| e.into_inner());
-                let mut active = state.active_countdown.lock().unwrap_or_else(|e| e.into_inner());
-                let settings = state.cached_settings.lock().unwrap_or_else(|e| e.into_inner());
+                let mut micro = state
+                    .micro_countdown
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                let mut active = state
+                    .active_countdown
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                let settings = state
+                    .cached_settings
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
 
                 if settings.micro_break_enabled && *micro > 0 {
                     *micro -= 1;
@@ -92,10 +118,14 @@ pub fn start_timer_engine(app_handle: AppHandle) {
             if let Some(break_type) = triggered_type {
                 let mut should_start_break = false;
                 {
-                    let mut current_state = state.current_break_state.lock().unwrap_or_else(|e| e.into_inner());
+                    let mut current_state = state
+                        .current_break_state
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
                     if current_state.is_none() {
                         *current_state = Some(break_type.clone());
-                        let mut paused = state.timer_paused.lock().unwrap_or_else(|e| e.into_inner());
+                        let mut paused =
+                            state.timer_paused.lock().unwrap_or_else(|e| e.into_inner());
                         *paused = true;
                         should_start_break = true;
                     }

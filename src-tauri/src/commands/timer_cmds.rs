@@ -1,7 +1,9 @@
 use rand::prelude::IndexedRandom;
 
+use crate::core::models::{
+    InitialBreakDataPayload, Level, PhysicalTrack, SessionDataPayload, Stretch, TimerStatePayload,
+};
 use crate::core::state::AppState;
-use crate::core::models::{TimerStatePayload, SessionDataPayload, Stretch, PhysicalTrack, Level, InitialBreakDataPayload};
 use crate::system::window::{close_break_overlay, start_break_overlay};
 use crate::utils::db;
 use tauri::Manager;
@@ -12,7 +14,11 @@ pub fn get_timer_state(state: tauri::State<'_, AppState>) -> Result<TimerStatePa
         micro_left: *state.micro_countdown.lock().map_err(|e| e.to_string())?,
         active_left: *state.active_countdown.lock().map_err(|e| e.to_string())?,
         timer_paused: *state.timer_paused.lock().map_err(|e| e.to_string())?,
-        current_break_state: state.current_break_state.lock().map_err(|e| e.to_string())?.clone(),
+        current_break_state: state
+            .current_break_state
+            .lock()
+            .map_err(|e| e.to_string())?
+            .clone(),
         reminder_state: *state.reminder_state.lock().map_err(|e| e.to_string())?,
     })
 }
@@ -22,7 +28,7 @@ pub async fn toggle_timer(state: tauri::State<'_, AppState>) -> Result<bool, Str
     let (new_state, is_paused) = {
         let mut reminder_state = state.reminder_state.lock().map_err(|e| e.to_string())?;
         let mut paused = state.timer_paused.lock().map_err(|e| e.to_string())?;
-        
+
         if *reminder_state == crate::core::models::ReminderState::Active {
             *reminder_state = crate::core::models::ReminderState::PausedManual;
             *paused = true;
@@ -33,17 +39,22 @@ pub async fn toggle_timer(state: tauri::State<'_, AppState>) -> Result<bool, Str
             (crate::core::models::ReminderState::Active, false)
         }
     };
-    
+
     crate::utils::db::save_reminder_state(&state.db_pool, &new_state).await?;
-    
-    if let Some(toggle_menu_item) = state.toggle_menu_item.lock().map_err(|e| e.to_string())?.as_ref() {
+
+    if let Some(toggle_menu_item) = state
+        .toggle_menu_item
+        .lock()
+        .map_err(|e| e.to_string())?
+        .as_ref()
+    {
         if is_paused {
             let _ = toggle_menu_item.set_text("Resume Timer");
         } else {
             let _ = toggle_menu_item.set_text("Pause Timer");
         }
     }
-    
+
     Ok(is_paused)
 }
 
@@ -51,7 +62,7 @@ pub async fn toggle_timer(state: tauri::State<'_, AppState>) -> Result<bool, Str
 pub async fn snooze_for(minutes: u64, state: tauri::State<'_, AppState>) -> Result<(), String> {
     let until = chrono::Utc::now() + chrono::Duration::minutes(minutes as i64);
     let new_state = crate::core::models::ReminderState::PausedUntil(until);
-    
+
     {
         let mut rs = state.reminder_state.lock().map_err(|e| e.to_string())?;
         *rs = new_state;
@@ -60,21 +71,27 @@ pub async fn snooze_for(minutes: u64, state: tauri::State<'_, AppState>) -> Resu
         let mut paused = state.timer_paused.lock().map_err(|e| e.to_string())?;
         *paused = true;
     }
-    
+
     crate::utils::db::save_reminder_state(&state.db_pool, &new_state).await?;
-    
-    if let Some(toggle_menu_item) = state.toggle_menu_item.lock().map_err(|e| e.to_string())?.as_ref() {
+
+    if let Some(toggle_menu_item) = state
+        .toggle_menu_item
+        .lock()
+        .map_err(|e| e.to_string())?
+        .as_ref()
+    {
         let local_time = until.with_timezone(&chrono::Local);
-        let _ = toggle_menu_item.set_text(format!("Snoozed until {}", local_time.format("%I:%M %p")));
+        let _ =
+            toggle_menu_item.set_text(format!("Snoozed until {}", local_time.format("%I:%M %p")));
     }
-    
+
     Ok(())
 }
 
 #[tauri::command]
 pub async fn snooze_until_restart(state: tauri::State<'_, AppState>) -> Result<(), String> {
     let new_state = crate::core::models::ReminderState::PausedUntilRestart;
-    
+
     {
         let mut rs = state.reminder_state.lock().map_err(|e| e.to_string())?;
         *rs = new_state;
@@ -83,20 +100,25 @@ pub async fn snooze_until_restart(state: tauri::State<'_, AppState>) -> Result<(
         let mut paused = state.timer_paused.lock().map_err(|e| e.to_string())?;
         *paused = true;
     }
-    
+
     crate::utils::db::save_reminder_state(&state.db_pool, &new_state).await?;
-    
-    if let Some(toggle_menu_item) = state.toggle_menu_item.lock().map_err(|e| e.to_string())?.as_ref() {
+
+    if let Some(toggle_menu_item) = state
+        .toggle_menu_item
+        .lock()
+        .map_err(|e| e.to_string())?
+        .as_ref()
+    {
         let _ = toggle_menu_item.set_text("Snoozed until restart");
     }
-    
+
     Ok(())
 }
 
 #[tauri::command]
 pub async fn pause_indefinitely(state: tauri::State<'_, AppState>) -> Result<(), String> {
     let new_state = crate::core::models::ReminderState::PausedManual;
-    
+
     {
         let mut rs = state.reminder_state.lock().map_err(|e| e.to_string())?;
         *rs = new_state;
@@ -105,20 +127,25 @@ pub async fn pause_indefinitely(state: tauri::State<'_, AppState>) -> Result<(),
         let mut paused = state.timer_paused.lock().map_err(|e| e.to_string())?;
         *paused = true;
     }
-    
+
     crate::utils::db::save_reminder_state(&state.db_pool, &new_state).await?;
-    
-    if let Some(toggle_menu_item) = state.toggle_menu_item.lock().map_err(|e| e.to_string())?.as_ref() {
+
+    if let Some(toggle_menu_item) = state
+        .toggle_menu_item
+        .lock()
+        .map_err(|e| e.to_string())?
+        .as_ref()
+    {
         let _ = toggle_menu_item.set_text("Resume Timer");
     }
-    
+
     Ok(())
 }
 
 #[tauri::command]
 pub async fn resume_reminders(state: tauri::State<'_, AppState>) -> Result<(), String> {
     let new_state = crate::core::models::ReminderState::Active;
-    
+
     {
         let mut rs = state.reminder_state.lock().map_err(|e| e.to_string())?;
         *rs = new_state;
@@ -127,13 +154,18 @@ pub async fn resume_reminders(state: tauri::State<'_, AppState>) -> Result<(), S
         let mut paused = state.timer_paused.lock().map_err(|e| e.to_string())?;
         *paused = false;
     }
-    
+
     crate::utils::db::save_reminder_state(&state.db_pool, &new_state).await?;
-    
-    if let Some(toggle_menu_item) = state.toggle_menu_item.lock().map_err(|e| e.to_string())?.as_ref() {
+
+    if let Some(toggle_menu_item) = state
+        .toggle_menu_item
+        .lock()
+        .map_err(|e| e.to_string())?
+        .as_ref()
+    {
         let _ = toggle_menu_item.set_text("Pause Timer");
     }
-    
+
     Ok(())
 }
 
@@ -195,7 +227,7 @@ pub async fn get_session_data(
         "active" => {
             let card = db::get_due_recall_card(&state.db_pool).await?;
             let mut rng = rand::rng();
-            
+
             // Check if there is an active track
             let stretch = if let (Some(track_id), Some(level_num)) = (
                 &config.user_progress.active_track_id,
@@ -207,14 +239,19 @@ pub async fn get_session_data(
                     if let Some(level) = find_active_level(track, level_num) {
                         let custom_duration = level.target_duration_secs;
 
-                        let tier = config.user_progress.onboarding_tier.as_deref().unwrap_or("beginner");
+                        let tier = config
+                            .user_progress
+                            .onboarding_tier
+                            .as_deref()
+                            .unwrap_or("beginner");
                         let difficulty = match tier {
                             "beginner" => "Beginner",
                             "intermediate" => "Intermediate",
                             "advanced" => "Advanced",
                             "expert" => "Expert",
                             _ => "Beginner",
-                        }.to_string();
+                        }
+                        .to_string();
 
                         let stretch_name = if track.exercises.is_some() {
                             level.title.clone()
@@ -280,7 +317,10 @@ pub async fn get_initial_break_data(
     );
 
     match (config_res, session_data_res) {
-        (Ok(config), Ok(session_data)) => Ok(InitialBreakDataPayload { config, session_data }),
+        (Ok(config), Ok(session_data)) => Ok(InitialBreakDataPayload {
+            config,
+            session_data,
+        }),
         (Err(e), _) => Err(e),
         (_, Err(e)) => Err(e),
     }
@@ -296,7 +336,9 @@ pub async fn complete_break(
 ) -> Result<(), String> {
     println!("Break completed! Action logged: {}", action);
 
-    let _ = state.complete_break_logic(&action, reference_id.as_deref(), exercise_id.as_deref()).await?;
+    let _ = state
+        .complete_break_logic(&action, reference_id.as_deref(), exercise_id.as_deref())
+        .await?;
 
     if action == "done" {
         if let Ok(dir) = app.path().app_data_dir() {

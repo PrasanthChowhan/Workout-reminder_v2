@@ -1,8 +1,8 @@
+use sha2::{Digest, Sha256};
+use sqlx::SqlitePool;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use sha2::{Digest, Sha256};
-use sqlx::SqlitePool;
 use tempfile::TempDir;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
@@ -36,7 +36,7 @@ impl SnapshotManager {
         if temp_db_path.exists() {
             let _ = fs::remove_file(&temp_db_path);
         }
-        
+
         let temp_db_str = temp_db_path.to_string_lossy().to_string();
         sqlx::query("VACUUM INTO ?")
             .bind(&temp_db_str)
@@ -57,7 +57,9 @@ impl SnapshotManager {
         // 4. Read DB bytes to compute hash
         let mut db_file = File::open(&temp_db_path).map_err(|e| e.to_string())?;
         let mut db_bytes = Vec::new();
-        db_file.read_to_end(&mut db_bytes).map_err(|e| e.to_string())?;
+        db_file
+            .read_to_end(&mut db_bytes)
+            .map_err(|e| e.to_string())?;
 
         let mut hasher = Sha256::new();
         hasher.update(&db_bytes);
@@ -79,16 +81,21 @@ impl SnapshotManager {
         let mut cursor = std::io::Cursor::new(zip_buffer);
         {
             let mut zip = ZipWriter::new(&mut cursor);
-            let options = SimpleFileOptions::default()
-                .compression_method(CompressionMethod::Deflated);
+            let options =
+                SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
-            zip.start_file("metadata.json", options).map_err(|e| e.to_string())?;
-            zip.write_all(metadata_json.as_bytes()).map_err(|e| e.to_string())?;
+            zip.start_file("metadata.json", options)
+                .map_err(|e| e.to_string())?;
+            zip.write_all(metadata_json.as_bytes())
+                .map_err(|e| e.to_string())?;
 
-            zip.start_file("settings.json", options).map_err(|e| e.to_string())?;
-            zip.write_all(settings_json.as_bytes()).map_err(|e| e.to_string())?;
+            zip.start_file("settings.json", options)
+                .map_err(|e| e.to_string())?;
+            zip.write_all(settings_json.as_bytes())
+                .map_err(|e| e.to_string())?;
 
-            zip.start_file("database.sqlite", options).map_err(|e| e.to_string())?;
+            zip.start_file("database.sqlite", options)
+                .map_err(|e| e.to_string())?;
             zip.write_all(&db_bytes).map_err(|e| e.to_string())?;
 
             zip.finish().map_err(|e| e.to_string())?;
@@ -115,9 +122,11 @@ impl SnapshotManager {
             let mut file = archive.by_index(i).map_err(|e| e.to_string())?;
             let name = file.name().to_string();
             if name == "metadata.json" {
-                file.read_to_string(&mut metadata_content).map_err(|e| e.to_string())?;
+                file.read_to_string(&mut metadata_content)
+                    .map_err(|e| e.to_string())?;
             } else if name == "settings.json" {
-                file.read_to_string(&mut settings_content).map_err(|e| e.to_string())?;
+                file.read_to_string(&mut settings_content)
+                    .map_err(|e| e.to_string())?;
             } else if name == "database.sqlite" {
                 file.read_to_end(&mut db_bytes).map_err(|e| e.to_string())?;
             }
@@ -153,12 +162,16 @@ impl SnapshotManager {
 
     /// Atomically replaces the current SQLite file with the restored one.
     pub fn install_restored_db(&self, temp_db_path: &Path) -> Result<(), String> {
-        let parent = self.db_path.parent().ok_or_else(|| "Invalid database directory path".to_string())?;
+        let parent = self
+            .db_path
+            .parent()
+            .ok_or_else(|| "Invalid database directory path".to_string())?;
         let backup_path = parent.join("workout_data.sqlite.old");
 
         // Rename current live database out of the way
         if self.db_path.exists() {
-            fs::rename(&self.db_path, &backup_path).map_err(|e| format!("Failed to backup current DB: {}", e))?;
+            fs::rename(&self.db_path, &backup_path)
+                .map_err(|e| format!("Failed to backup current DB: {}", e))?;
         }
 
         // Copy/move the temporary file to the live location

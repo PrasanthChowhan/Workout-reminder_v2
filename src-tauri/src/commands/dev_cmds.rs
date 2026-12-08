@@ -26,8 +26,12 @@ pub async fn read_prompt_file(app: tauri::AppHandle, name: String) -> Result<Str
     // Prevent directory traversal components
     for component in input_path.components() {
         match component {
-            std::path::Component::ParentDir => return Err("Directory traversal is not allowed".to_string()),
-            std::path::Component::RootDir => return Err("Absolute paths are not allowed".to_string()),
+            std::path::Component::ParentDir => {
+                return Err("Directory traversal is not allowed".to_string())
+            }
+            std::path::Component::RootDir => {
+                return Err("Absolute paths are not allowed".to_string())
+            }
             _ => {}
         }
     }
@@ -36,7 +40,10 @@ pub async fn read_prompt_file(app: tauri::AppHandle, name: String) -> Result<Str
     let file_path = prompts_dir.join(&name);
 
     if !file_path.exists() {
-        return Err(format!("Prompt file '{}' does not exist in prompts directory", name));
+        return Err(format!(
+            "Prompt file '{}' does not exist in prompts directory",
+            name
+        ));
     }
 
     std::fs::read_to_string(&file_path).map_err(|e| e.to_string())

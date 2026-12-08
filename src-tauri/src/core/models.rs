@@ -1,6 +1,6 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use chrono::{DateTime, Utc};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecallVariant {
@@ -201,7 +201,6 @@ pub struct UserProgress {
     pub level_started_at: Option<String>,
 }
 
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", content = "until")]
 pub enum ReminderState {
@@ -312,4 +311,3 @@ pub struct DailyQuestionStatus {
     pub answered_today: bool,
     pub question: String,
 }
-

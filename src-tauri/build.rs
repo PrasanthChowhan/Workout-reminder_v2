@@ -19,7 +19,7 @@ fn main() {
             }
         }
     }
-    
+
     // Fallback to placeholders to prevent local compilation failure if environment variables are not set
     if std::env::var("GOOGLE_CLIENT_ID").is_err() && !env_path.exists() {
         println!("cargo:rustc-env=GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID");

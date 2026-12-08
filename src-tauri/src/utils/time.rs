@@ -1,15 +1,16 @@
 use chrono::{DateTime, Local, NaiveDate, NaiveTime};
 
+const DEFAULT_DAY_START: NaiveTime = match NaiveTime::from_hms_opt(4, 0, 0) {
+    Some(t) => t,
+    None => NaiveTime::MIN,
+};
+
 /// Calculates the logical date based on the local date-time and the configured day start time (in minutes since midnight).
-pub fn logical_date(
-    now: DateTime<Local>,
-    day_start_minutes: u64,
-) -> NaiveDate {
+pub fn logical_date(now: DateTime<Local>, day_start_minutes: u64) -> NaiveDate {
     let hour = (day_start_minutes / 60) as u32;
     let minute = (day_start_minutes % 60) as u32;
-    let day_start_time = NaiveTime::from_hms_opt(hour, minute, 0)
-        .unwrap_or_else(|| NaiveTime::from_hms_opt(4, 0, 0).unwrap());
-    
+    let day_start_time = NaiveTime::from_hms_opt(hour, minute, 0).unwrap_or(DEFAULT_DAY_START);
+
     if now.time() < day_start_time {
         now.date_naive()
             .pred_opt()

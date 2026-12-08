@@ -37,7 +37,7 @@ pub fn next_interval(stability: f64) -> u64 {
 
 pub fn review(mut state: FsrsState, rating: u32, now: DateTime<Utc>) -> FsrsState {
     let fsrs = FSRS::default();
-    
+
     // Convert FsrsState database model to rs-fsrs Card struct
     let card = Card {
         due: state.due_date,
@@ -56,18 +56,18 @@ pub fn review(mut state: FsrsState, rating: u32, now: DateTime<Utc>) -> FsrsStat
         },
         last_review: state.last_review.unwrap_or(now),
     };
-    
+
     let rating_enum = match rating {
         1 => Rating::Again,
         2 => Rating::Hard,
         3 => Rating::Good,
         _ => Rating::Easy,
     };
-    
+
     let record_log = fsrs.repeat(card, now);
     if let Some(scheduling_info) = record_log.get(&rating_enum) {
         let new_card = &scheduling_info.card;
-        
+
         state.due_date = new_card.due;
         state.stability = new_card.stability;
         state.difficulty = new_card.difficulty;
@@ -99,6 +99,6 @@ pub fn review(mut state: FsrsState, rating: u32, now: DateTime<Utc>) -> FsrsStat
         state.scheduled_days = next_interval(state.stability);
         state.due_date = now + chrono::Duration::days(state.scheduled_days as i64);
     }
-    
+
     state
 }
