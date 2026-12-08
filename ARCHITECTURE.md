@@ -62,7 +62,7 @@ src-tauri/src/
 │   └── window.rs                    # Window helpers + trigger_refocus_break()
 └── utils/
     ├── fs.rs                        # File I/O, config persistence
-    ├── db.rs                        # SQLite initialization, schema migrations, and queries
+    ├── db/                          # SQLite init, config, recall/FSRS, activity, and migrations
     └── time.rs                      # Logical date and datetime utilities
 ```
 

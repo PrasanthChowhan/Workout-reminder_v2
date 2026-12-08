@@ -12,7 +12,7 @@ A lightweight native desktop application (**Tauri + Rust + React + Vanilla CSS M
   - **Left**: Guided stretching and posture adjustment routines (driven by track configurations).
   - **Right**: Active Recall Flashcards (questions with toggleable answers).
 - **Refocus Break**: On-demand overlay triggered via the system-wide shortcut **`Ctrl + Alt + R`** or the system tray. A 5-minute rubber-ducking dashboard featuring reflection prompts and a markdown text log for journaling.
-- **Daily Accountability Check-in**: An optional, user-enabled daily check-in that blocks application access upon startup/rollover until a customizable Yes/No question is answered. Spec details are documented in [Daily Accountability Check-in](file:///E:/00_HeadQuaters/50_Projects/Workout%20reminder_v2/docs/behind-the-scenes/daily-accountability.md).
+- **Daily Accountability Check-in**: An optional, user-enabled daily check-in that blocks application access upon startup/rollover until a customizable Yes/No question is answered. Spec details are documented in [Daily Accountability Check-in](docs/behind-the-scenes/daily-accountability.md).
 
 ### 2. State Machine Diagram
 
@@ -41,15 +41,15 @@ stateDiagram-v2
   - Registers global hotkeys (`Ctrl + Alt + R`).
   - Controls OS window states (hiding, showing, putting always-on-top, and toggling click-through).
   - Performs local file I/O to save config/flashcard databases.
-- **Frontend (React 18 + Vite + CSS Modules)**:
+- **Frontend (React 19 + Vite + CSS Modules)**:
   - Single Page Application (SPA) driven by state hooks.
   - Styled strictly with **CSS Modules** (`*.module.css`) for component-specific scoping.
   - Communicates with the Rust backend via Tauri IPC (`invoke`).
 
 ### Data & Configuration Schemas
-- **Training Program Schema**: Located at [`docs/schemas/training-program.schema.json`](file:///E:/00_HeadQuaters/50_Projects/Workout%20reminder_v2/docs/schemas/training-program.schema.json).
-- **SQLite Database Schema**: Spec in [`docs/agents/database-schema.md`](file:///E:/00_HeadQuaters/50_Projects/Workout%20reminder_v2/docs/agents/database-schema.md).
-- **Workout Config Schema**: Spec in [`docs/reference/physical-tracks-spec.md`](file:///E:/00_HeadQuaters/50_Projects/Workout%20reminder_v2/docs/reference/physical-tracks-spec.md#L28-L124).
+- **Training Program Schema**: Located at [`docs/schemas/training-program.schema.json`](docs/schemas/training-program.schema.json).
+- **SQLite Database Schema**: Spec in [`docs/agents/database-schema.md`](docs/agents/database-schema.md).
+- **Workout Config Schema**: Spec in [`docs/reference/physical-tracks-spec.md`](docs/reference/physical-tracks-spec.md#L28-L124).
 - **Dynamic Metadata Extension**: Supports type-flexible JSON metadata on core models (`ActiveRecallCard`, `Stretch`, `PhysicalTrack`) via `metadata: Option<serde_json::Value>` to support UI prototyping without schema migrations.
 
 ---
@@ -59,5 +59,5 @@ stateDiagram-v2
 - **Local Issue Tracker**: Issues/PRDs live in `docs/agents/issue-tracker.md`.
 - **Domain Vocabulary**: Domain glossary lives in `docs/agents/domain.md`.
 - **Architectural Decisions**:
-  - [ADR 0001: Tabular Numbers for Timer Display](file:///E:/00_HeadQuaters/50_Projects/Workout%20reminder_v2/docs/adr/0001-tabular-nums-for-timer-display.md)
-  - [ADR 0002: Async Window Manipulation from System Tray Events](file:///E:/00_HeadQuaters/50_Projects/Workout%20reminder_v2/docs/adr/0002-async-window-manipulation-from-tray.md)
+  - [ADR 0001: Tabular Numbers for Timer Display](docs/adr/0001-tabular-nums-for-timer-display.md)
+  - [ADR 0002: Async Window Manipulation from System Tray Events](docs/adr/0002-async-window-manipulation-from-tray.md)
