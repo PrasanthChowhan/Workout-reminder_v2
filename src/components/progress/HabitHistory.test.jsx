@@ -24,7 +24,7 @@ describe("HabitHistory", () => {
     ];
 
     // We mock toLocaleDateString to avoid timezone/locale flakiness in CI
-    const dateSpy = vi.spyOn(Date.prototype, "toLocaleDateString").mockReturnValue("Oct 15");
+    vi.spyOn(Date.prototype, "toLocaleDateString").mockReturnValue("Oct 15");
 
     render(<HabitHistory checkins={checkins} />);
 
@@ -37,7 +37,7 @@ describe("HabitHistory", () => {
       { response: "no", localDate: "Invalid Date String" }
     ];
 
-    const dateSpy = vi.spyOn(Date.prototype, "toLocaleDateString").mockImplementation(() => {
+    vi.spyOn(Date.prototype, "toLocaleDateString").mockImplementation(() => {
       throw new Error("Simulated formatting error");
     });
 

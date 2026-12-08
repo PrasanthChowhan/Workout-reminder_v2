@@ -120,7 +120,7 @@ export default function AiWorkoutModal({
     }
   };
 
-  const { isValidJson, jsonValidationError } = React.useMemo(() => {
+  const { isValidJson } = React.useMemo(() => {
     if (!pastedJson.trim()) {
       return { isValidJson: false, jsonValidationError: "" };
     }

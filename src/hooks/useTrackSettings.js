@@ -124,7 +124,7 @@ export default function useTrackSettings({
         if (onSuccess) onSuccess();
         toast.success(`Track "${importedTrack.name}" imported!`);
       }
-    } catch (err) {
+    } catch {
       toast.error("Failed to parse pasted JSON. Please check the format.");
     }
   };
@@ -166,7 +166,7 @@ export default function useTrackSettings({
           setPreviewTier("beginner");
           toast.success(`Track "${importedTrack.name}" imported!`);
         }
-      } catch (err) {
+      } catch {
         toast.error("Failed to parse JSON file.");
       }
     };

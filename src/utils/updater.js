@@ -1,4 +1,4 @@
-import { isTauri, invoke } from "./tauri";
+import { isTauri, invoke, checkAppUpdates } from "./tauri";
 
 const SKIPPED_VERSION_KEY = "kodon_skipped_update_version";
 const LAST_CHECK_KEY = "kodon_last_update_check_time";
@@ -12,7 +12,7 @@ export function isVersionSkipped(version) {
   try {
     const skipped = localStorage.getItem(SKIPPED_VERSION_KEY);
     return skipped === version;
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -53,7 +53,7 @@ function shouldRunBackgroundCheck() {
     const now = Date.now();
     const twentyFourHours = 24 * 60 * 60 * 1000;
     return now - lastCheckTime >= twentyFourHours;
-  } catch (e) {
+  } catch {
     return true;
   }
 }
@@ -64,7 +64,9 @@ function shouldRunBackgroundCheck() {
 function recordCheckTime() {
   try {
     localStorage.setItem(LAST_CHECK_KEY, String(Date.now()));
-  } catch (e) {}
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
 }
 
 /**
@@ -105,8 +107,7 @@ export async function checkForUpdates(manual = false) {
       return null;
     }
 
-    const { check } = await import("@tauri-apps/plugin-updater");
-    const update = await check();
+    const update = await checkAppUpdates();
     recordCheckTime();
 
     if (update && update.available) {

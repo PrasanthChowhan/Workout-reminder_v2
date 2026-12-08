@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { checkForUpdates, skipVersion, relaunchApp } from "../../utils/updater";
-import { isTauri } from "../../utils/tauri";
+import { getAppVersion, isTauri } from "../../utils/tauri";
 
 export default function UpdateTab({ parentStyles }) {
   const [status, setStatus] = useState("idle");
@@ -13,8 +13,7 @@ export default function UpdateTab({ parentStyles }) {
     async function loadVersion() {
       if (isTauri) {
         try {
-          const { getVersion } = await import("@tauri-apps/api/app");
-          const version = await getVersion();
+          const version = await getAppVersion();
           setCurrentVersion(version);
         } catch (e) {
           console.error("Failed to load app version", e);

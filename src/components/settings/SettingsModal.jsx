@@ -89,7 +89,9 @@ export default function SettingsModal({ config, onSave, onCancel }) {
       const next = !prev;
       try {
         localStorage.setItem("settings_sidebar_collapsed", String(next));
-      } catch (e) {}
+      } catch {
+        // Ignore storage errors
+      }
       return next;
     });
   };
@@ -108,9 +110,8 @@ export default function SettingsModal({ config, onSave, onCancel }) {
     day_start_time: config?.settings?.day_start_time ?? 240,
   });
 
-  const [editableCards, setEditableCards] = useState(config?.active_recall_cards || []);
   const [editablePrompts, setEditablePrompts] = useState(config?.reflection_prompts || []);
-  const [editableStretches, setEditableStretches] = useState(config?.stretches || []);
+  const [editableStretches] = useState(config?.stretches || []);
   
   const [settingsProgress, setSettingsProgress] = useState(config?.user_progress || {
     active_track_id: null,
@@ -141,7 +142,9 @@ export default function SettingsModal({ config, onSave, onCancel }) {
         daily_prompt: settingsForm.daily_prompt,
         daily_prompt_enabled: !!settingsForm.daily_prompt_enabled,
         micro_break_enabled: !!settingsForm.micro_break_enabled,
-        day_start_time: Number(settingsForm.day_start_time) ?? 240,
+        day_start_time: Number.isFinite(Number(settingsForm.day_start_time))
+          ? Number(settingsForm.day_start_time)
+          : 240,
       },
       reflection_prompts: editablePrompts,
       stretches: editableStretches,

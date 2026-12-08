@@ -29,8 +29,6 @@ const PhysicalResetCard = React.memo(function PhysicalResetCard({ sessionStretch
     }
   };
 
-  const fallbackImage = "https://lh3.googleusercontent.com/aida-public/AB6AXuBSP8ayYz8e6S4ObUs1uRNgHu5sZYSPPvwLt9vnm-bHqWlnZgnesLBve65puWHeWFesdANeGDFIbwSdsDTh_7WHRSqCroYDIhN2lLDh2XgAR6kUP4hdiqc-FRVaTQfHK2rrcH_tQodqwbCZTwh8ViS1HY3WWroP3djtu6S5c3h2xcp_lPfvFaa5U0dMOtId93Dits67UWE4cOOuZjHwFc9x9tJ07bs0mgQhYnbm931-l4sF9bDNG2Jhcw";
-
   // Parse details out of description if formatted with bullet points
   const parseDescription = (desc) => {
     if (!desc) return { mainDesc: "", metadata: null };

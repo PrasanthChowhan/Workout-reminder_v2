@@ -5,17 +5,12 @@
       "active_break_interval_mins": 50,
       "micro_break_duration_secs": 20,
       "active_break_duration_secs": 300,
-      "run_at_start": false
+      "run_at_start": false,
+      "daily_prompt": "Have you read the book of king?",
+      "daily_prompt_enabled": false,
+      "micro_break_enabled": true,
+      "day_start_time": 240
     },
-    "active_recall_cards": [
-      {
-        "id": "card_react_intro",
-        "category": "React",
-        "question": "What is React?",
-        "answer": "A JavaScript library for building user interfaces.",
-        "source": "https://react.dev"
-      }
-    ],
     "reflection_prompts": [
       "What went well today?",
       "What challenges did you face?"
@@ -187,7 +182,9 @@
       "active_track_id": null,
       "current_level_number": null,
       "onboarding_tier": null,
-      "completed_sessions_count": 0
+      "completed_sessions_count": 0,
+      "last_completed_at": null,
+      "level_started_at": null
     }
   },
   "session_data": {
@@ -198,14 +195,30 @@
       "difficulty_level": "Beginner",
       "sets": 2,
       "reps": "Hold 30s",
-      "video_url": "https://www.youtube.com"
+      "video_url": "https://www.youtube.com",
+      "image_url": null,
+      "is_unilateral": false,
+      "equipment": [],
+      "rest_secs": 15
     },
+    "prompt": "What is the core problem you are solving right now?",
     "card": {
-      "id": "mock_c1",
-      "category": "Browser Mock",
-      "question": "Is this app currently running in standard browser mode?",
-      "answer": "Yes, utilizing custom Tauri mock interfaces.",
-      "source": "https://tauri.app"
+      "concept_id": "mock_concept_tauri",
+      "concept_title": "Browser Mock Mode",
+      "variant_id": "mock_variant_1",
+      "tags": ["Browser Mock"],
+      "difficulty_level": "Beginner",
+      "scenario_prose": "Is this app currently running in standard browser mode?",
+      "scenario_code_snippet": null,
+      "hint": "Check window.__TAURI__ availability.",
+      "target_answer_prose": "Yes, utilizing custom Tauri mock interfaces.",
+      "target_answer_code": null,
+      "common_trap": "Assuming native OS APIs are available in a standard browser.",
+      "explanation": "src/utils/tauri.js falls back to mockData.json when window.__TAURI__ is absent.",
+      "source_title": "Tauri Docs",
+      "source_url": "https://tauri.app",
+      "srs_due_date": "2026-08-14T00:00:00Z",
+      "srs_state": 0
     }
   }
 }
