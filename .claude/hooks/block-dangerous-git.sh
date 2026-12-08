@@ -2,7 +2,7 @@
 input=$(cat)
 
 # Extract command string from JSON if possible
-if [[ "$input" =~ \"command\"[[:space:]]*:[[space:]]*\"([^\"]+)\" ]]; then
+if [[ "$input" =~ \"command\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then
   cmd="${BASH_REMATCH[1]}"
 else
   cmd="$input"

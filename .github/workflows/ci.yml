@@ -17,7 +17,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: '.node-version'
           cache: 'npm'
 
       - name: Clone dev issues plugin
@@ -26,8 +26,14 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Lint frontend
+        run: npx oxlint --deny-warnings src
+
       - name: Run frontend tests
-        run: npm run test
+        run: npm run test:fast
+
+      - name: Build frontend
+        run: npm run build
 
   check-backend:
     strategy:
@@ -47,11 +53,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version-file: '.node-version'
           cache: 'npm'
 
-      - name: Install Rust stable
+      - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
       - name: Rust Cache
         uses: swatinem/rust-cache@v2
@@ -64,12 +72,14 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Rust Format Check
+        run: npm run check:format
+
       - name: Rust Cargo Check
-        run: |
-          cd src-tauri
-          cargo check
+        run: cargo check --manifest-path src-tauri/Cargo.toml
 
       - name: Rust Cargo Clippy
-        run: |
-          cd src-tauri
-          cargo clippy -- -D warnings
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Rust Cargo Test
+        run: cargo test --manifest-path src-tauri/Cargo.toml

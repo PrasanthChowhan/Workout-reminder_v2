@@ -1,0 +1,12 @@
+# High-blast-radius application paths
+/src-tauri/src/core/sync/    @PrasanthChowhan
+/src-tauri/src/db/           @PrasanthChowhan
+/src-tauri/src/system/       @PrasanthChowhan
+/src/utils/tauri.js          @PrasanthChowhan
+
+# Guardrail self-protection
+/.agents/hooks.json          @PrasanthChowhan
+/.claude/hooks/              @PrasanthChowhan
+/.githooks/                  @PrasanthChowhan
+/.github/workflows/          @PrasanthChowhan
+/.github/CODEOWNERS          @PrasanthChowhan

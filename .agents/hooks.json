@@ -1,0 +1,45 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('fs');const d=JSON.parse(fs.readFileSync(0,'utf8'));const p=(d.tool_input&&d.tool_input.file_path)||'';const c=(d.tool_input&&(d.tool_input.content||d.tool_input.new_string||d.tool_input.Replacement))||'';const bad=[/@ts-ignore/,/@ts-expect-error/,/eslint-disable/,/oxlint-disable/,/\\.unwrap\\(\\)/,/todo!\\(/,/unsafe\\s*\\{/];if(!/test|tests\\.rs/.test(p)&&bad.some(r=>r.test(c))){console.error('BLOCKED: Escape hatch detected in production code.');process.exit(2);}\""
+          }
+        ]
+      },
+      {
+        "matcher": "Shell|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('fs');const d=JSON.parse(fs.readFileSync(0,'utf8'));const cmd=(d.tool_input&&d.tool_input.command)||'';if(/--no-verify/.test(cmd)){console.error('BLOCKED: --no-verify is banned.');process.exit(2);}\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('fs');const d=JSON.parse(fs.readFileSync(0,'utf8'));const p=(d.tool_input&&d.tool_input.file_path)||'';if(/\\.rs$/.test(p)){require('child_process').spawnSync('cargo',['fmt','--manifest-path','src-tauri/Cargo.toml'],{stdio:'ignore'});}\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "npm run check:all"
+          }
+        ]
+      }
+    ]
+  }
+}

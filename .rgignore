@@ -1,0 +1,7 @@
+.agents/skills/
+src-tauri/target/
+src-tauri/target-agent/
+packages/
+dist/
+issues/
+node_modules/
