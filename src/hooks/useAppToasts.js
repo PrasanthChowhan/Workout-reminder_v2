@@ -5,12 +5,13 @@ export function useAppToasts() {
 
   useEffect(() => {
     const handleToastEvent = (e) => {
-      const { message, type } = e.detail;
+      const { message, type, action, duration } = e.detail;
       const id = Math.random().toString(36).substring(2, 9);
-      setToasts((prev) => [...prev, { id, message, type }]);
+      const timeoutMs = duration ?? (action ? 6000 : 4000);
+      setToasts((prev) => [...prev, { id, message, type, action }]);
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4000);
+      }, timeoutMs);
     };
     window.addEventListener("app-toast", handleToastEvent);
     return () => window.removeEventListener("app-toast", handleToastEvent);

@@ -30,6 +30,19 @@ export const ToastContainer = ({ toasts, onCloseToast }) => {
             )}
             <span className={styles['toast-message']}>{t.message}</span>
           </div>
+          {t.action && (
+            <button
+              type="button"
+              className={styles['toast-action-btn']}
+              onClick={(e) => {
+                e.stopPropagation();
+                t.action.onClick();
+                onCloseToast(t.id);
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
           {t.type === "error" && (
             <button 
               className={styles['toast-copy-btn']}

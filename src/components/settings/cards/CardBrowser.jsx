@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { invoke } from "../../../utils/tauri";
 import { toast } from "../../../utils/toast";
+import { TrashIcon } from "../../ui/Icons";
 import styles from "./CardBrowser.module.css";
 
-export default function CardBrowser() {
+export default function CardBrowser({ onArchiveVariant }) {
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(true);
+  const searchInputRef = useRef(null);
+  const pendingFocusIndexRef = useRef(null);
   
   // Sort states
   const [sortField, setSortField] = useState("srs_due_date");
@@ -18,6 +21,18 @@ export default function CardBrowser() {
   useEffect(() => {
     loadCards();
   }, []);
+
+  useEffect(() => {
+    if (pendingFocusIndexRef.current === null) return;
+    const targetIdx = pendingFocusIndexRef.current;
+    pendingFocusIndexRef.current = null;
+    const btns = Array.from(document.querySelectorAll('[data-archive-scope="browser-row"]'));
+    if (btns.length > 0) {
+      btns[Math.min(targetIdx, btns.length - 1)]?.focus();
+    } else {
+      searchInputRef.current?.focus();
+    }
+  }, [cards]);
 
   const loadCards = async () => {
     setLoading(true);
@@ -90,6 +105,7 @@ export default function CardBrowser() {
     <div className={styles['browser-container']}>
       <div className={styles['browser-controls']}>
         <input 
+          ref={searchInputRef}
           type="text" 
           placeholder="Search cards..." 
           value={search}
@@ -136,10 +152,11 @@ export default function CardBrowser() {
                 <th onClick={() => handleSort("srs_due_date")}>
                   Due Date {sortField === "srs_due_date" && (sortAsc ? "↑" : "↓")}
                 </th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {sortedCards.map((c) => {
+              {sortedCards.map((c, rowIdx) => {
                 const isNew = c.srs_state === 0;
                 const formattedDueDate = new Date(c.srs_due_date).toLocaleDateString();
                 const stateLabel = getStateLabel(c.srs_state);
@@ -160,6 +177,32 @@ export default function CardBrowser() {
                     </td>
                     <td className={styles['date-cell']}>
                       {isNew ? "Now" : formattedDueDate}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        data-archive-scope="browser-row"
+                        className={styles['row-archive-btn']}
+                        onClick={async () => {
+                          if (!onArchiveVariant) return;
+                          const removedCard = c;
+                          const originalIndex = cards.findIndex((item) => item.variant_id === c.variant_id);
+                          pendingFocusIndexRef.current = rowIdx;
+                          setCards((prev) => prev.filter((item) => item.variant_id !== c.variant_id));
+                          const ok = await onArchiveVariant(c.variant_id);
+                          if (!ok && originalIndex !== -1) {
+                            setCards((prev) => {
+                              if (prev.some((item) => item.variant_id === removedCard.variant_id)) return prev;
+                              const next = [...prev];
+                              next.splice(Math.min(originalIndex, next.length), 0, removedCard);
+                              return next;
+                            });
+                          }
+                        }}
+                        title="Archive Card"
+                      >
+                        <TrashIcon width={15} height={15} />
+                      </button>
                     </td>
                   </tr>
                 );

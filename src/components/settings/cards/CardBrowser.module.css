@@ -122,3 +122,21 @@
   color: var(--text-secondary);
   font-style: italic;
 }
+
+.row-archive-btn {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  padding: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.35rem;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.row-archive-btn:hover {
+  color: #ff5252;
+  background-color: rgba(255, 82, 82, 0.1);
+}

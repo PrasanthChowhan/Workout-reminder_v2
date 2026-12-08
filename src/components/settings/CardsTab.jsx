@@ -1,27 +1,53 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Modal } from "../ui/Modal";
-import { ArrowLeftIcon, StarIcon } from "../ui/Icons";
+import { ArrowLeftIcon, StarIcon, TrashIcon } from "../ui/Icons";
 import AiRecallModal from "./cards/AiRecallModal";
 import CardBrowser from "./cards/CardBrowser";
+import ArchivedCardsView from "./cards/ArchivedCardsView";
 import styles from "./CardsTab.module.css";
 import useRecallConcepts from "../../hooks/useRecallConcepts";
 
+function applyAdjacentFocus(selector, removedIndex, fallbackEl) {
+  const items = Array.from(document.querySelectorAll(selector));
+  if (items.length > 0) {
+    items[Math.min(removedIndex, items.length - 1)]?.focus();
+  } else if (fallbackEl) {
+    fallbackEl.focus();
+  }
+}
+
 export default function CardsTab() {
-  const [activeConcept, setActiveConcept] = useState(null);
+  const [activeConceptId, setActiveConceptId] = useState(null);
   const [selectedSource, setSelectedSource] = useState(null);
   const [showAiRecallModal, setShowAiRecallModal] = useState(false);
-  const [isBrowserView, setIsBrowserView] = useState(false);
+  const [viewMode, setViewMode] = useState("topics"); // "topics" | "browser" | "archived"
   
   const fileInputRef = useRef(null);
+  const importBtnRef = useRef(null);
+  const backBtnRef = useRef(null);
+  const pendingFocusRef = useRef(null);
 
   const {
     concepts,
+    archivedConcepts,
     handleImportJson,
     handleExportJson,
     handleApplyRecallCards,
     toggleConceptStar,
-    toggleSourceStar
+    toggleSourceStar,
+    archiveVariant,
+    restoreVariant,
+    archiveConcept,
+    restoreConcept,
+    archiveSource,
+    deleteVariantPermanently,
+    deleteConceptPermanently,
   } = useRecallConcepts();
+
+  const activeConcept = activeConceptId
+    ? concepts.find((c) => c.concept_id === activeConceptId) || null
+    : null;
+  const archivedCount = archivedConcepts.reduce((sum, c) => sum + c.variants.length, 0);
 
   const onFileChange = (e) => {
     const file = e.target.files[0];
@@ -48,6 +74,21 @@ export default function CardsTab() {
     return groups;
   }, {});
 
+  // Empty-state transition & post-commit keyboard focus restoration
+  useEffect(() => {
+    if (selectedSource !== null && !groupedConcepts[selectedSource]) {
+      setSelectedSource(null);
+      pendingFocusRef.current = { scope: "source", index: 0 };
+      return;
+    }
+    if (pendingFocusRef.current) {
+      const { scope, index } = pendingFocusRef.current;
+      pendingFocusRef.current = null;
+      const fallback = scope === "topic" ? backBtnRef.current || importBtnRef.current : importBtnRef.current;
+      applyAdjacentFocus(`[data-archive-scope="${scope}"]`, index, fallback);
+    }
+  }, [selectedSource, groupedConcepts, concepts]);
+
   return (
     <div className={styles['tab-pane']}>
       <div className={styles['header-row']}>
@@ -57,11 +98,20 @@ export default function CardsTab() {
         <div className={styles['header-actions']}>
           <button 
             type="button" 
-            className={`${styles['action-btn']} ${isBrowserView ? styles['active'] : ''}`}
-            onClick={() => setIsBrowserView(!isBrowserView)}
+            className={`${styles['action-btn']} ${viewMode === "browser" ? styles['active'] : ''}`}
+            onClick={() => setViewMode(viewMode === "browser" ? "topics" : "browser")}
           >
-            {isBrowserView ? "Topic View" : "Browser View"}
+            {viewMode === "browser" ? "Topic View" : "Browser View"}
           </button>
+          {(archivedCount > 0 || viewMode === "archived") && (
+            <button
+              type="button"
+              className={`${styles['action-btn']} ${viewMode === "archived" ? styles['active'] : ''}`}
+              onClick={() => setViewMode(viewMode === "archived" ? "topics" : "archived")}
+            >
+              Archived ({archivedCount})
+            </button>
+          )}
           <button 
             type="button" 
             className={styles['action-btn']}
@@ -70,11 +120,12 @@ export default function CardsTab() {
             AI Prompt
           </button>
           <button 
+            ref={importBtnRef}
             type="button" 
             className={styles['action-btn']}
             onClick={() => fileInputRef.current?.click()}
           >
-            Import JSON
+            Import JSON / MD
           </button>
           <button 
             type="button" 
@@ -87,21 +138,29 @@ export default function CardsTab() {
             type="file" 
             ref={fileInputRef} 
             onChange={onFileChange}
-            accept=".json" 
+            accept=".json,.md,.markdown" 
             style={{ display: "none" }} 
           />
         </div>
       </div>
 
-      {concepts.length === 0 ? (
+      {viewMode === "archived" ? (
+        <ArchivedCardsView
+          archivedConcepts={archivedConcepts}
+          onRestoreConcept={restoreConcept}
+          onRestoreVariant={restoreVariant}
+          onDeleteConcept={deleteConceptPermanently}
+          onDeleteVariant={deleteVariantPermanently}
+        />
+      ) : concepts.length === 0 ? (
         <div className={styles['empty-state']}>
           <p>No recall cards found. Use the AI Prompt to generate some cards, then import them!</p>
         </div>
-      ) : isBrowserView ? (
-        <CardBrowser />
+      ) : viewMode === "browser" ? (
+        <CardBrowser onArchiveVariant={archiveVariant} />
       ) : selectedSource === null ? (
         <div className={styles['source-cards-grid']}>
-          {Object.entries(groupedConcepts).map(([sourceName, group]) => {
+          {Object.entries(groupedConcepts).map(([sourceName, group], sourceIdx) => {
             const totalVariants = group.items.reduce((sum, item) => sum + (item.variants?.length || 0), 0);
             const allStarred = group.items.every((c) => c.is_starred);
             const someStarred = group.items.some((c) => c.is_starred);
@@ -115,18 +174,32 @@ export default function CardsTab() {
               >
                 <div className={styles['concept-header-row']}>
                   <h4 className={styles['source-card-title']}>{sourceName}</h4>
-                  <button 
-                    type="button"
-                    className={`${styles['star-btn']} ${someStarred ? styles['starred'] : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      // If all are starred, unstar all. Otherwise, star all.
-                      toggleSourceStar(sourceName, !allStarred);
-                    }}
-                    title={allStarred ? "Unstar All Topics" : "Star All Topics"}
-                  >
-                    <StarIcon width={18} height={18} filled={allStarred} />
-                  </button>
+                  <div className={styles['card-icon-actions']}>
+                    <button 
+                      type="button"
+                      className={`${styles['star-btn']} ${someStarred ? styles['starred'] : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSourceStar(sourceName, !allStarred);
+                      }}
+                      title={allStarred ? "Unstar All Topics" : "Star All Topics"}
+                    >
+                      <StarIcon width={18} height={18} filled={allStarred} />
+                    </button>
+                    <button
+                      type="button"
+                      data-archive-scope="source"
+                      className={styles['archive-icon-btn']}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        pendingFocusRef.current = { scope: "source", index: sourceIdx };
+                        archiveSource(sourceName);
+                      }}
+                      title="Archive Source"
+                    >
+                      <TrashIcon width={16} height={16} />
+                    </button>
+                  </div>
                 </div>
                 {group.sourceUrl && (
                   <span className={styles['source-card-url']}>
@@ -148,6 +221,7 @@ export default function CardsTab() {
       ) : (
         <div className={styles['selected-source-view']}>
           <button 
+            ref={backBtnRef}
             type="button" 
             className={styles['back-btn']} 
             onClick={() => setSelectedSource(null)}
@@ -173,25 +247,40 @@ export default function CardsTab() {
           </div>
 
           <div className={styles['concepts-grid']}>
-            {groupedConcepts[selectedSource]?.items.map((concept) => (
+            {groupedConcepts[selectedSource]?.items.map((concept, conceptIdx) => (
               <div 
                 key={concept.concept_id} 
                 className={styles['concept-card']}
-                onClick={() => setActiveConcept(concept)}
+                onClick={() => setActiveConceptId(concept.concept_id)}
               >
                 <div className={styles['concept-header-row']}>
                   <h4 className={styles['concept-title']}>{concept.concept_title}</h4>
-                  <button 
-                    type="button"
-                    className={`${styles['star-btn']} ${concept.is_starred ? styles['starred'] : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleConceptStar(concept.concept_id, !concept.is_starred);
-                    }}
-                    title={concept.is_starred ? "Unstar Topic" : "Star Topic (Prioritize)"}
-                  >
-                    <StarIcon width={18} height={18} filled={concept.is_starred} />
-                  </button>
+                  <div className={styles['card-icon-actions']}>
+                    <button 
+                      type="button"
+                      className={`${styles['star-btn']} ${concept.is_starred ? styles['starred'] : ''}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleConceptStar(concept.concept_id, !concept.is_starred);
+                      }}
+                      title={concept.is_starred ? "Unstar Topic" : "Star Topic (Prioritize)"}
+                    >
+                      <StarIcon width={18} height={18} filled={concept.is_starred} />
+                    </button>
+                    <button
+                      type="button"
+                      data-archive-scope="topic"
+                      className={styles['archive-icon-btn']}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        pendingFocusRef.current = { scope: "topic", index: conceptIdx };
+                        archiveConcept(concept.concept_id);
+                      }}
+                      title="Archive Topic"
+                    >
+                      <TrashIcon width={16} height={16} />
+                    </button>
+                  </div>
                 </div>
                 <div className={styles['concept-tags']}>
                   {concept.tags.map((tag, idx) => (
@@ -213,7 +302,7 @@ export default function CardsTab() {
       {activeConcept && (
         <Modal 
           isOpen={true} 
-          onClose={() => setActiveConcept(null)}
+          onClose={() => setActiveConceptId(null)}
           title={activeConcept.concept_title}
         >
           <div className={styles['variants-container']}>
@@ -227,7 +316,7 @@ export default function CardsTab() {
             )}
             
             <div className={styles['variants-list']}>
-              {activeConcept.variants?.map((variant) => {
+              {activeConcept.variants?.map((variant, variantIdx) => {
                 const isNew = variant.state === 0;
                 const formattedDueDate = new Date(variant.due_date).toLocaleDateString();
                 const stateLabel = ["New", "Learning", "Review", "Relearning"][variant.state] || "New";
@@ -241,6 +330,19 @@ export default function CardsTab() {
                       <span className={`${styles['srs-state-badge']} ${styles[stateLabel.toLowerCase()]}`}>
                         {stateLabel}
                       </span>
+                      <button
+                        type="button"
+                        data-archive-scope="variant"
+                        className={styles['archive-icon-btn']}
+                        onClick={() => {
+                          pendingFocusRef.current = { scope: "variant", index: variantIdx };
+                          archiveVariant(variant.variant_id);
+                        }}
+                        title="Archive Card"
+                        style={{ marginLeft: "auto" }}
+                      >
+                        <TrashIcon width={15} height={15} />
+                      </button>
                     </div>
 
                     <div className={styles['variant-body']}>

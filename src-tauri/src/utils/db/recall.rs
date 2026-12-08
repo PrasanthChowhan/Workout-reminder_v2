@@ -205,10 +205,13 @@ pub async fn import_recall_json_to_db(
 }
 
 pub async fn get_recall_concepts(pool: &SqlitePool) -> Result<Vec<RecallConcept>, String> {
-    let concepts_rows = sqlx::query("SELECT concept_id, concept_title, tags, source_title, source_url, is_starred FROM recall_concepts")
-        .fetch_all(pool)
-        .await
-        .map_err(|e| e.to_string())?;
+    let concepts_rows = sqlx::query(
+        "SELECT concept_id, concept_title, tags, source_title, source_url, is_starred, is_archived
+         FROM recall_concepts WHERE is_archived = 0",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
 
     if concepts_rows.is_empty() {
         return Ok(Vec::new());
@@ -229,8 +232,8 @@ pub async fn get_recall_concepts(pool: &SqlitePool) -> Result<Vec<RecallConcept>
         let query_str = format!(
             "SELECT variant_id, concept_id, difficulty_level, scenario_prose, scenario_code_snippet,
                     hint, target_answer_prose, target_answer_code, common_trap, explanation,
-                    due_date, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, state, last_review
-             FROM recall_variants WHERE concept_id IN ({})",
+                    due_date, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, state, last_review, is_archived
+             FROM recall_variants WHERE is_archived = 0 AND concept_id IN ({})",
             params
         );
 
@@ -276,6 +279,7 @@ pub async fn get_recall_concepts(pool: &SqlitePool) -> Result<Vec<RecallConcept>
                 lapses: v_row.get::<i32, _>("lapses") as u32,
                 state: v_row.get::<i32, _>("state") as u32,
                 last_review,
+                is_archived: v_row.get::<i32, _>("is_archived") != 0,
             };
 
             variants_by_concept
@@ -295,8 +299,12 @@ pub async fn get_recall_concepts(pool: &SqlitePool) -> Result<Vec<RecallConcept>
         let source_title: Option<String> = c_row.get("source_title");
         let source_url: Option<String> = c_row.get("source_url");
         let is_starred: bool = c_row.get::<i32, _>("is_starred") != 0;
+        let is_archived: bool = c_row.get::<i32, _>("is_archived") != 0;
 
         let variants = variants_by_concept.remove(&concept_id).unwrap_or_default();
+        if variants.is_empty() {
+            continue;
+        }
 
         concepts.push(RecallConcept {
             concept_id,
@@ -305,6 +313,7 @@ pub async fn get_recall_concepts(pool: &SqlitePool) -> Result<Vec<RecallConcept>
             source_title,
             source_url,
             is_starred,
+            is_archived,
             variants,
         });
     }
@@ -373,7 +382,7 @@ pub async fn get_due_recall_card(pool: &SqlitePool) -> Result<Option<RecallSessi
                 v.due_date, v.state
          FROM recall_variants v
          JOIN recall_concepts c ON v.concept_id = c.concept_id
-         WHERE c.is_starred = 1 AND v.due_date <= ?
+         WHERE c.is_starred = 1 AND c.is_archived = 0 AND v.is_archived = 0 AND v.due_date <= ?
          ORDER BY RANDOM() LIMIT 1",
     )
     .bind(&now_str)
@@ -392,7 +401,7 @@ pub async fn get_due_recall_card(pool: &SqlitePool) -> Result<Option<RecallSessi
                         v.due_date, v.state
                  FROM recall_variants v
                  JOIN recall_concepts c ON v.concept_id = c.concept_id
-                 WHERE v.due_date <= ?
+                 WHERE c.is_archived = 0 AND v.is_archived = 0 AND v.due_date <= ?
                  ORDER BY RANDOM() LIMIT 1"
             )
             .bind(&now_str)
@@ -413,6 +422,7 @@ pub async fn get_due_recall_card(pool: &SqlitePool) -> Result<Option<RecallSessi
                         v.due_date, v.state
                  FROM recall_variants v
                  JOIN recall_concepts c ON v.concept_id = c.concept_id
+                 WHERE c.is_archived = 0 AND v.is_archived = 0
                  ORDER BY RANDOM() LIMIT 1"
             )
             .fetch_optional(pool)
@@ -500,7 +510,8 @@ pub async fn get_all_recall_variants(pool: &SqlitePool) -> Result<Vec<RecallSess
                 v.target_answer_code, v.common_trap, v.explanation, c.source_title, c.source_url, 
                 v.due_date, v.state
          FROM recall_variants v
-         JOIN recall_concepts c ON v.concept_id = c.concept_id",
+         JOIN recall_concepts c ON v.concept_id = c.concept_id
+         WHERE c.is_archived = 0 AND v.is_archived = 0",
     )
     .fetch_all(pool)
     .await

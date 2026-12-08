@@ -2,6 +2,7 @@
 mod config;
 mod migration;
 mod recall;
+mod recall_archive;
 
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,10 @@ pub use migration::migrate_json_to_db;
 pub use recall::{
     export_recall_db_to_json, get_all_recall_variants, get_due_recall_card, get_recall_concepts,
     import_recall_json_to_db, toggle_concept_star, toggle_source_star, update_variant_srs,
+};
+pub use recall_archive::{
+    delete_concept_permanently, delete_variant_permanently, get_archived_recall_concepts,
+    set_concept_archived, set_source_archived, set_variant_archived,
 };
 
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};

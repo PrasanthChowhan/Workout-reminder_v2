@@ -196,3 +196,9 @@ pub const SCHEMA_V9: &str = r#"
 ALTER TABLE recall_concepts ADD COLUMN is_starred INTEGER NOT NULL DEFAULT 0;
 PRAGMA user_version = 9;
 "#;
+
+pub const SCHEMA_V10: &str = r#"
+ALTER TABLE recall_concepts ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE recall_variants ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;
+PRAGMA user_version = 10;
+"#;

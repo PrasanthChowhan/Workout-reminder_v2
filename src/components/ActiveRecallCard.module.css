@@ -356,6 +356,26 @@
   margin-right: 0.5rem;
 }
 
+.formatted-blocks {
+  margin-top: 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.formatted-paragraph {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.inline-code {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.875em;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.3rem;
+}
+
 
 /* Answer reveal transitions */
 .recall-card-answer-hint {

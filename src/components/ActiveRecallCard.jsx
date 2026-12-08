@@ -3,6 +3,48 @@ import { openUrl } from "../utils/tauri";
 import { ExternalLinkIcon, ArrowRightIcon } from "./ui/Icons";
 import styles from "./ActiveRecallCard.module.css";
 
+function renderInlineMarkdown(line) {
+  const tokens = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  return tokens.map((token, idx) => {
+    if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+      return <strong key={idx}>{token.slice(2, -2)}</strong>;
+    }
+    if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
+      return <em key={idx}>{token.slice(1, -1)}</em>;
+    }
+    if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
+      return (
+        <code key={idx} className={styles["inline-code"]}>
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    return token;
+  });
+}
+
+function FormattedText({ text }) {
+  if (!text) return null;
+  const paragraphs = text.split(/\n{2,}/);
+  if (paragraphs.length === 1 && !text.includes("\n")) {
+    return <>{renderInlineMarkdown(text)}</>;
+  }
+  return (
+    <div className={styles["formatted-blocks"]}>
+      {paragraphs.map((para, pIdx) => (
+        <p key={pIdx} className={styles["formatted-paragraph"]}>
+          {para.split("\n").map((line, lIdx) => (
+            <React.Fragment key={lIdx}>
+              {lIdx > 0 && <br />}
+              {renderInlineMarkdown(line)}
+            </React.Fragment>
+          ))}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /**
  * ActiveRecallCard represents the right layout panel for active recall questions, answers, and FSRS spaced repetition.
  */
@@ -33,7 +75,9 @@ const ActiveRecallCard = React.memo(function ActiveRecallCard({
               Close
             </button>
           </div>
-          <p className={styles['hint-overlay-text']}>{sessionCard.hint}</p>
+          <div className={styles['hint-overlay-text']}>
+            <FormattedText text={sessionCard.hint} />
+          </div>
         </div>
       )}
 
@@ -41,7 +85,9 @@ const ActiveRecallCard = React.memo(function ActiveRecallCard({
         <div className={`${styles['spacer-top']} ${showAnswer ? styles['shrunk'] : ""}`} />
         <div className={styles['recall-card-body']}>
           <h2 className={styles['recall-card-question']}>
-            {sessionCard?.scenario_prose || "Are both study and body break concepts clear?"}
+            <FormattedText
+              text={sessionCard?.scenario_prose || "Are both study and body break concepts clear?"}
+            />
           </h2>
 
           {sessionCard?.scenario_code_snippet && (
@@ -68,7 +114,9 @@ const ActiveRecallCard = React.memo(function ActiveRecallCard({
             <div className={styles['recall-card-answer-content']}>
               <div className={styles['answer-box']}>
                 <strong className={styles['answer-label']}>Answer:</strong>
-                <span>{sessionCard?.target_answer_prose || "Yes! Continue doing healthy breaks."}</span>
+                <FormattedText
+                  text={sessionCard?.target_answer_prose || "Yes! Continue doing healthy breaks."}
+                />
               </div>
 
               {sessionCard?.target_answer_code && (
@@ -87,7 +135,7 @@ const ActiveRecallCard = React.memo(function ActiveRecallCard({
               {sessionCard?.explanation && (
                 <div className={styles['explanation-box']}>
                   <strong className={styles['explanation-label']}>Explanation:</strong>
-                  <span>{sessionCard.explanation}</span>
+                  <FormattedText text={sessionCard.explanation} />
                 </div>
               )}
             </div>

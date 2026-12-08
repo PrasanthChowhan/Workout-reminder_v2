@@ -24,6 +24,8 @@ pub struct RecallVariant {
     pub lapses: u32,
     pub state: u32,
     pub last_review: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub is_archived: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -34,6 +36,8 @@ pub struct RecallConcept {
     pub source_title: Option<String>,
     pub source_url: Option<String>,
     pub is_starred: bool,
+    #[serde(default)]
+    pub is_archived: bool,
     pub variants: Vec<RecallVariant>,
 }
 
